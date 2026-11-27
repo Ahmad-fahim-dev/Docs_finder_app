@@ -59,10 +59,12 @@ M1 work started after M0 acceptance. `backend/app/security.py` now verifies
 Supabase JWTs using ES256/JWKS by default or HS256 when explicitly configured;
 the mocked test matrix passes (13 backend tests total), and Ruff and strict
 mypy pass. Tests generate local ES256 keys, mock the JWKS lookup, avoid network,
-and isolate settings from the local env file. Supabase MCP, migrations, RLS,
-stats, and auth UI integration remain pending. Do not use a local Supabase
-stack because it requires Docker; hosted project-scoped access depends on
-OWNER-TASK-1. See D-016 for dependency and caching choices.
+and isolate settings from the local env file. GitHub Actions backend checks
+(Ruff, mypy, pytest, native health) and the full-history Gitleaks scan passed
+for commit `c71bfea`. Supabase MCP, migrations, RLS, stats, and auth UI
+integration remain pending. Do not use a local Supabase stack because it
+requires Docker; hosted project-scoped access depends on OWNER-TASK-1. See
+D-016 for dependency and caching choices.
 
 ### M1 report
 
