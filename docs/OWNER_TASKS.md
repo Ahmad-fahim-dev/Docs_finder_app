@@ -84,7 +84,8 @@ hosting is excluded by D-015.
 ## OWNER-TASK-7 — Accept Android NDK license (M0 validation)
 
 The Android debug build requires NDK `28.2.13676358`. The Android SDK on this
-machine does not have the NDK license accepted, so the build cannot finish.
+machine does not have the NDK license accepted, and the install also reported
+insufficient disk space during the local build.
 
 1. Android Studio → Tools → SDK Manager → SDK Tools.
 2. Install **NDK (Side by side)** version `28.2.13676358` and accept its license;

@@ -49,11 +49,11 @@ Scope: existing Flutter app before backend integration. No Dart UI was changed.
 
 `dart format --output=none --set-exit-if-changed lib test` passed on 2026-11-27
 (4 files checked, 0 changed), and `flutter test --no-pub` passed all 15 widget
-tests. Flutter analyze did not return a result. The first Android debug build
-found an outdated AGP pin; after updating AGP/Gradle/Kotlin, the next build
-reached NDK installation but could not complete because the NDK license is not
-accepted in this Android SDK. No APK or emulator/device launch has been
-verified.
+tests. GitHub Actions' format/analyze/widget tests and the Gitleaks full-history
+scan passed. Flutter analyze did not return a local result. The first Android
+debug build found an outdated AGP pin; after updating AGP/Gradle/Kotlin, local
+APK builds still fail while SDK Manager prepares NDK `28.2.13676358` due disk
+space/license prerequisites. No APK or emulator/device launch has been verified.
 
 ## M6–M8 integration guardrails
 

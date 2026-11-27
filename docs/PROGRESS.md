@@ -15,7 +15,7 @@ Tasks:
 - [x] Docs scaffold: DECISIONS.md, PROGRESS.md, OWNER_TASKS.md, README.md
 - [x] Native Uvicorn `/health` smoke test
 - [ ] App build and launch validation
-- [ ] No secrets in git history (verified)
+- [x] No secrets in git history (verified by Gitleaks)
 
 Acceptance (with D-015 override): CI green; native Uvicorn serves `/health`;
 existing app launches; no secrets in git history.
@@ -30,24 +30,24 @@ existing app launches; no secrets in git history.
   changed; the audit identifies the screens to reuse during integration.
 - Validation: backend pytest health smoke test passed under the machine's
   default Python 3.14.7. Native Uvicorn served `{"status":"ok"}` at `/health`
-  with HTTP 200 under Python 3.14.7; this does not replace the required Python
-  3.12 validation.
+  with HTTP 200 under Python 3.14.7. GitHub Actions passed backend Ruff, mypy,
+  pytest, and native health; the Flutter format/analyze/widget tests passed;
+  Gitleaks passed its full-history scan. CI used Python 3.12 for the backend.
   Dart format check passed (4 files, no changes), and all 15 existing Flutter
   widget tests passed. Flutter analyze did not return a result. Android debug
   build first found an outdated AGP pin; AGP/Gradle/Kotlin pins were updated from
-  current tool guidance. The next build reached NDK installation but could not
-  complete until its Android SDK license is accepted (OWNER-TASK-7); no APK or
-  device launch has been verified. Ruff reported no code violations but emitted
-  an access-denied warning. Mypy and the Python 3.12 health test remain pending
-  because dependency installation into the local venv could not finish. Docker
+  current tool guidance. The local APK build still fails while SDK Manager
+  prepares NDK `28.2.13676358` (disk-space/license prerequisites); no APK or
+  device launch has been verified. A debug APK build was added to the Flutter
+  workflow after its first green run and is pending the next CI run. Docker
   Desktop was attempted before D-015 and failed to start; that instance was
   stopped after the owner's no-Docker/no-WSL instruction. No Docker/WSL use has
-  occurred since. CI and full-history secret scan have not run.
+  occurred since.
 - Known gaps: run the backend checks with Python 3.12, get Flutter
-  analyze/Android build and launch validation, run CI, and verify the repository
-  history with Gitleaks. D-015 replaces the PRD's Docker health check with a
-  native Uvicorn smoke check. M1 is not started because M0 acceptance is not
-  yet met.
+  Android build and launch validation, rerun CI with the APK build step, and
+  complete Gitleaks checks on each new commit. D-015 replaces the PRD's Docker
+  health check with a native Uvicorn smoke check. M1 is not started because M0
+  acceptance is not yet met.
 
 ## M1 — Supabase, MCP, and auth (email + Google + GitHub)
 
