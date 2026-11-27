@@ -5,22 +5,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 abstract final class AppDurations {
-  static const fast = Duration(milliseconds: 150);
-  static const normal = Duration(milliseconds: 300);
-  static const slow = Duration(milliseconds: 500);
+  static const instant = Duration(milliseconds: 100);
+  static const fast = Duration(milliseconds: 180);
+  static const base = Duration(milliseconds: 280);
+  static const normal = Duration(milliseconds: 280);
+  static const slow = Duration(milliseconds: 420);
+  static const hero = Duration(milliseconds: 600);
   static const page = Duration(milliseconds: 400);
 }
 
 abstract final class AppCurves {
   static const easeOutCubic = Cubic(0.215, 0.61, 0.355, 1);
+  static const standard = Cubic(0.215, 0.61, 0.355, 1);
   static const easeInOutCubic = Cubic(0.645, 0.045, 0.355, 1);
+  static const decelerate = Cubic(0.05, 0.7, 0.1, 1);
+  static const accelerate = Cubic(0.7, 0, 1, 1);
   static const subtleSpring = Cubic(0.2, 0.8, 0.2, 1);
   static const emphasized = Cubic(0.2, 0, 0, 1);
 }
 
+abstract final class AppStagger {
+  static const step = Duration(milliseconds: 50);
+  static const maxItems = 8;
+}
+
 abstract final class MotionPrefs {
   static bool reduceMotion(BuildContext context) =>
-      MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      context.dependOnInheritedWidgetOfExactType<MotionScope>()?.reduceMotion ??
+      MediaQuery.maybeOf(context)?.disableAnimations ??
+      false;
 
   static Duration duration(BuildContext context, Duration duration) =>
       reduceMotion(context) ? Duration.zero : duration;
@@ -123,8 +136,8 @@ class StaggeredList extends StatelessWidget {
   const StaggeredList({
     super.key,
     required this.children,
-    this.stagger = const Duration(milliseconds: 45),
-    this.maxAnimatedItems = 8,
+    this.stagger = AppStagger.step,
+    this.maxAnimatedItems = AppStagger.maxItems,
   });
 
   final List<Widget> children;
@@ -189,14 +202,14 @@ class _PressableScaleState extends State<PressableScale> {
           : (_) {
               _setPressed(false);
               if (widget.haptics && !reduced) {
-                HapticFeedback.selectionClick();
+                HapticFeedback.lightImpact();
               }
               widget.onTap?.call();
             },
       child: AnimatedScale(
         scale: _pressed && !reduced ? widget.scale : 1,
         duration: MotionPrefs.duration(context, AppDurations.fast),
-        curve: AppCurves.easeOutCubic,
+        curve: _pressed ? AppCurves.standard : AppCurves.subtleSpring,
         child: Semantics(
           button: true,
           enabled: !isDisabled,
@@ -237,7 +250,14 @@ class AnimatedCounter extends StatelessWidget {
         return Semantics(
           label: semanticsLabel,
           value: label,
-          child: ExcludeSemantics(child: Text(label, style: style)),
+          child: ExcludeSemantics(
+            child: Text(
+              label,
+              style: style?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
         );
       },
     );
@@ -279,8 +299,11 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MotionPrefs.reduceMotion(context)) {
-      _controller.stop();
+    if (MotionPrefs.reduceMotion(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      _controller
+        ..stop()
+        ..value = .5;
     } else if (!_controller.isAnimating) {
       _controller.repeat();
     }
@@ -374,4 +397,180 @@ class SearchResultsSkeleton extends StatelessWidget {
       ],
     );
   }
+}
+
+class MotionScope extends InheritedWidget {
+  const MotionScope({
+    super.key,
+    required this.reduceMotion,
+    required super.child,
+  });
+
+  final bool reduceMotion;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MotionScope>()?.reduceMotion ??
+      MotionPrefs.reduceMotion(context);
+
+  @override
+  bool updateShouldNotify(MotionScope oldWidget) =>
+      reduceMotion != oldWidget.reduceMotion;
+}
+
+class StaggeredReveal extends StatelessWidget {
+  const StaggeredReveal({
+    super.key,
+    required this.children,
+    this.step = AppStagger.step,
+    this.direction = Offset.zero,
+    this.distance = 16,
+  });
+
+  final List<Widget> children;
+  final Duration step;
+  final Offset direction;
+  final double distance;
+
+  @override
+  Widget build(BuildContext context) {
+    final itemCount = math.min(children.length, AppStagger.maxItems);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = 0; index < children.length; index++)
+          if (index < itemCount)
+            FadeSlideIn(
+              key: ValueKey('revealed-$index'),
+              delay: step * index,
+              offset: direction == Offset.zero
+                  ? Offset(0, distance / 400)
+                  : Offset(
+                      direction.dx * distance / 400,
+                      direction.dy * distance / 400,
+                    ),
+              child: children[index],
+            )
+          else
+            children[index],
+      ],
+    );
+  }
+}
+
+class AnimatedNumber extends StatelessWidget {
+  const AnimatedNumber({
+    super.key,
+    required this.value,
+    this.duration = AppDurations.slow,
+    this.style,
+    this.semanticsLabel,
+    this.suffix = '',
+  });
+
+  final double value;
+  final Duration duration;
+  final TextStyle? style;
+  final String? semanticsLabel;
+  final String suffix;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedCounter(
+      value: value,
+      duration: duration,
+      style: style?.copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+      semanticsLabel: semanticsLabel,
+      suffix: suffix,
+    );
+  }
+}
+
+abstract final class GentleSpring {
+  static const spring = SpringDescription(mass: 1, stiffness: 350, damping: 28);
+}
+
+class FadeThroughRoute<T> extends PageRouteBuilder<T> {
+  FadeThroughRoute({required Widget screen})
+    : super(
+        transitionDuration: AppDurations.base,
+        reverseTransitionDuration: const Duration(milliseconds: 196),
+        pageBuilder: (context, animation, secondaryAnimation) => screen,
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final fade = CurvedAnimation(
+            parent: animation,
+            curve: AppCurves.decelerate,
+            reverseCurve: AppCurves.accelerate,
+          );
+          if (MotionScope.of(context)) {
+            return FadeTransition(opacity: fade, child: child);
+          }
+          return FadeTransition(
+            opacity: fade,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: .98, end: 1).animate(fade),
+              child: child,
+            ),
+          );
+        },
+      );
+}
+
+class SharedAxisRoute<T> extends PageRouteBuilder<T> {
+  SharedAxisRoute({required Widget screen, this.horizontal = true})
+    : super(
+        transitionDuration: AppDurations.base,
+        reverseTransitionDuration: const Duration(milliseconds: 196),
+        pageBuilder: (context, animation, secondaryAnimation) => screen,
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final incoming = CurvedAnimation(
+            parent: animation,
+            curve: AppCurves.decelerate,
+            reverseCurve: AppCurves.accelerate,
+          );
+          if (MotionScope.of(context)) {
+            return FadeTransition(opacity: incoming, child: child);
+          }
+          final offset = horizontal
+              ? Tween<Offset>(begin: const Offset(.04, 0), end: Offset.zero)
+              : Tween<Offset>(begin: const Offset(0, .04), end: Offset.zero);
+          return FadeTransition(
+            opacity: incoming,
+            child: SlideTransition(
+              position: offset.animate(incoming),
+              child: child,
+            ),
+          );
+        },
+      );
+
+  final bool horizontal;
+}
+
+class ContainerTransformRoute<T> extends PageRouteBuilder<T> {
+  ContainerTransformRoute({required Widget screen})
+    : super(
+        transitionDuration: AppDurations.slow,
+        reverseTransitionDuration: AppDurations.base,
+        pageBuilder: (context, animation, secondaryAnimation) => screen,
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: AppCurves.emphasized,
+            reverseCurve: AppCurves.accelerate,
+          );
+          if (MotionScope.of(context)) {
+            return FadeTransition(opacity: curved, child: child);
+          }
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: .94, end: 1).animate(curved),
+              alignment: Alignment.topCenter,
+              child: child,
+            ),
+          );
+        },
+      );
 }

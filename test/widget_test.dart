@@ -1,10 +1,53 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:docfinder/main.dart';
 
 void main() {
+  testWidgets('offline connectivity shows a persistent non-blocking banner', (
+    tester,
+  ) async {
+    const connectivityChannel = MethodChannel(
+      'dev.fluttercommunity.plus/connectivity',
+    );
+    const statusChannel = EventChannel(
+      'dev.fluttercommunity.plus/connectivity_status',
+    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      connectivityChannel,
+      (call) async => ['none'],
+    );
+    tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+      statusChannel,
+      MockStreamHandler.inline(
+        onListen: (_, events) => events.success(['none']),
+      ),
+    );
+    addTearDown(() {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        connectivityChannel,
+        null,
+      );
+      tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+        statusChannel,
+        null,
+      );
+    });
+    SharedPreferences.setMockInitialValues({
+      'documind_onboarding_completed': true,
+    });
+    await tester.pumpWidget(const DocuMindApp());
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No network connection. Your local files remain available.'),
+      findsOneWidget,
+    );
+    expect(find.text('Hello, Maya!'), findsOneWidget);
+  });
+
   testWidgets('search home shows the DocuMind sample content', (tester) async {
     SharedPreferences.setMockInitialValues({
       'documind_onboarding_completed': true,
@@ -41,6 +84,29 @@ void main() {
 
     expect(find.text('OAKRIDGE RESIDENTIAL LEASE'), findsOneWidget);
     expect(find.text('8A. Security Deposit'), findsOneWidget);
+  });
+
+  testWidgets('profile opens local workspace and settings actions', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'documind_onboarding_completed': true,
+    });
+    await tester.pumpWidget(const DocuMindApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your local workspace'), findsOneWidget);
+    expect(
+      find.text(
+        'Sign-in isn’t part of this demo. Your documents stay on this device.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Folders & Index').last);
+    await tester.pumpAndSettle();
+    expect(find.text('AI & OCR preferences'), findsOneWidget);
   });
 
   testWidgets('storage onboarding opens the mock scan progress screen', (
@@ -91,23 +157,229 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const DocuMindApp());
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 1000));
 
     expect(find.text('Find the right file, faster.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('onboardingPrimaryAction')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('See exactly where it came from.'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('onboardingPrimaryAction')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Your documents stay yours.'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('onboardingPrimaryAction')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 700));
     expect(find.text('Hello, Maya!'), findsOneWidget);
 
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getBool('documind_onboarding_completed'), isTrue);
+  });
+
+  testWidgets('onboarding remains scrollable at 200 percent text scaling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: const DocuMindApp(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1000));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Find the right file, faster.'), findsOneWidget);
+    final continueButton = find.byKey(
+      const ValueKey('onboardingPrimaryAction'),
+    );
+    await tester.ensureVisible(continueButton);
+    await tester.tap(continueButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.takeException(), isNull);
+    expect(find.text('See exactly where it came from.'), findsOneWidget);
+  });
+
+  testWidgets('reduced motion keeps onboarding navigation immediate', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: const DocuMindApp(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1000));
+
+    expect(find.text('Find the right file, faster.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('onboardingPrimaryAction')));
+    await tester.pump();
+    expect(find.text('See exactly where it came from.'), findsOneWidget);
+  });
+
+  testWidgets('search home has no overflow at 200 percent text scaling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'documind_onboarding_completed': true,
+    });
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: const DocuMindApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Hello, Maya!'), findsOneWidget);
+  });
+
+  testWidgets('folder settings has no overflow at 200 percent text scaling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'documind_onboarding_completed': true,
+    });
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: const DocuMindApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settingsButton')));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Folders & Index'), findsOneWidget);
+  });
+
+  testWidgets('document preview has no overflow at 200 percent text scaling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'documind_onboarding_completed': true,
+    });
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: const DocuMindApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final resultTile = find.byKey(const ValueKey('rentalLeaseResult'));
+    await tester.ensureVisible(resultTile);
+    await tester.pumpAndSettle();
+    await tester.tap(resultTile);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('OAKRIDGE RESIDENTIAL LEASE'), findsOneWidget);
+  });
+
+  testWidgets('storage and scan screens have no overflow at 200 percent', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({
+      'documind_onboarding_completed': true,
+    });
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+        child: const DocuMindApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final storageCard = find.byKey(const ValueKey('storageAccessCard'));
+    await tester.ensureVisible(storageCard);
+    await tester.pumpAndSettle();
+    await tester.tap(storageCard);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final allowButton = find.byKey(const ValueKey('allowStorageButton'));
+    await tester.scrollUntilVisible(
+      allowButton,
+      350,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(allowButton);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('874 of 1,284 documents'), findsOneWidget);
+  });
+
+  testWidgets('settings can replay onboarding without losing its preference', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'documind_onboarding_completed': true,
+    });
+    await tester.pumpWidget(const DocuMindApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settingsButton')));
+    await tester.pumpAndSettle();
+
+    final replay = find.text('Replay');
+    await tester.scrollUntilVisible(
+      replay,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(replay);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(find.text('Find the right file, faster.'), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Folders & Index'), findsOneWidget);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool('documind_onboarding_completed'), isTrue);
+  });
+
+  testWidgets('unknown named routes show a branded recovery screen', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'documind_onboarding_completed': true,
+    });
+    await tester.pumpWidget(const DocuMindApp());
+    await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pushNamed('/missing');
+    await tester.pumpAndSettle();
+
+    expect(find.text('That page isn’t here.'), findsOneWidget);
+    await tester.tap(find.text('Back to search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hello, Maya!'), findsOneWidget);
   });
 
   testWidgets('unknown query shows a recoverable empty state', (tester) async {

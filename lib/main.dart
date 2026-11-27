@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/motion/app_motion.dart';
+import 'core/widgets/connectivity_banner.dart';
 
 void main() {
   runApp(const DocuMindApp());
@@ -55,6 +56,14 @@ class DocuMindApp extends StatelessWidget {
         ),
       ),
       home: const _StartupGate(),
+      onUnknownRoute: (settings) => MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => const _UnknownRouteScreen(),
+      ),
+      builder: (context, child) => MotionScope(
+        reduceMotion: MediaQuery.disableAnimationsOf(context),
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }
@@ -87,28 +96,67 @@ void _showMessage(BuildContext context, String message) {
     );
 }
 
-void _openScreen(BuildContext context, Widget screen) {
+Future<void> _replayOnboarding(BuildContext context) async {
+  try {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(_onboardingPreferenceKey, false);
+    if (!context.mounted) return;
+    _openScreen(
+      context,
+      OnboardingScreen(
+        onComplete: () async {
+          await preferences.setBool(_onboardingPreferenceKey, true);
+          if (context.mounted) Navigator.of(context).maybePop();
+        },
+      ),
+    );
+  } on Object {
+    if (context.mounted) {
+      _showMessage(context, 'Could not open the introduction. Try again.');
+    }
+  }
+}
+
+void _openScreen(
+  BuildContext context,
+  Widget screen, {
+  bool containerTransform = false,
+}) {
+  final reduceMotion = MotionScope.of(context);
   Navigator.of(context).push<void>(
     PageRouteBuilder<void>(
-      transitionDuration: MotionPrefs.duration(context, AppDurations.page),
+      transitionDuration: MotionPrefs.duration(
+        context,
+        containerTransform ? AppDurations.hero : AppDurations.page,
+      ),
       reverseTransitionDuration: MotionPrefs.duration(
         context,
-        AppDurations.normal,
+        containerTransform
+            ? AppDurations.base
+            : const Duration(milliseconds: 280),
       ),
       pageBuilder: (context, animation, secondaryAnimation) => screen,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         final fade = CurvedAnimation(
           parent: animation,
-          curve: AppCurves.emphasized,
-          reverseCurve: AppCurves.easeInOutCubic,
+          curve: AppCurves.decelerate,
+          reverseCurve: AppCurves.accelerate,
         );
-        final slide =
-            Tween<Offset>(
-              begin: const Offset(.035, 0),
-              end: Offset.zero,
-            ).animate(
-              CurvedAnimation(parent: animation, curve: AppCurves.easeOutCubic),
-            );
+        if (reduceMotion) return FadeTransition(opacity: fade, child: child);
+        if (containerTransform) {
+          return FadeTransition(
+            opacity: fade,
+            child: ScaleTransition(
+              alignment: Alignment.topCenter,
+              scale: Tween<double>(begin: .94, end: 1).animate(fade),
+              child: child,
+            ),
+          );
+        }
+        final slide = Tween<Offset>(
+          begin: const Offset(.035, 0),
+          end: Offset.zero,
+        ).animate(fade);
         return FadeTransition(
           opacity: fade,
           child: SlideTransition(position: slide, child: child),
@@ -304,6 +352,50 @@ class _StartupErrorScreen extends StatelessWidget {
   }
 }
 
+class _UnknownRouteScreen extends StatelessWidget {
+  const _UnknownRouteScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.description_outlined,
+                size: 44,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'That page isn’t here.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Return to your document search.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: () =>
+                    Navigator.of(context).popUntil((route) => route.isFirst),
+                child: const Text('Back to search'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.onComplete});
 
@@ -318,6 +410,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int _currentPage = 0;
   bool _isSaving = false;
   String? _saveError;
+  late final List<int> _pageRevisions = List<int>.filled(_pages.length, 0);
 
   static const _pages = [
     _OnboardingPageData(
@@ -348,6 +441,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       HapticFeedback.selectionClick();
     }
     setState(() {
+      _pageRevisions[page]++;
       _currentPage = page;
       _saveError = null;
     });
@@ -355,7 +449,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _next() async {
     if (_isSaving) return;
+    if (!MotionPrefs.reduceMotion(context)) {
+      HapticFeedback.lightImpact();
+    }
     if (_currentPage < _pages.length - 1) {
+      if (MotionPrefs.reduceMotion(context)) {
+        _pageController.jumpToPage(_currentPage + 1);
+        return;
+      }
       await _pageController.nextPage(
         duration: MotionPrefs.duration(context, AppDurations.page),
         curve: AppCurves.emphasized,
@@ -403,12 +504,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   children: [
                     const _BrandMark(size: 34),
                     const SizedBox(width: 9),
-                    Text(
-                      'DocuMind',
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontSize: 15),
+                    Expanded(
+                      child: Text(
+                        'DocuMind',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontSize: 15),
+                      ),
                     ),
-                    const Spacer(),
                     TextButton(
                       onPressed: _isSaving ? null : _skip,
                       child: const Text('Skip'),
@@ -423,11 +527,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   onPageChanged: _onPageChanged,
                   itemBuilder: (context, index) {
                     final data = _pages[index];
-                    return _OnboardingSlide(
-                      key: ValueKey('onboarding-slide-$index'),
-                      index: index,
-                      pageController: _pageController,
-                      data: data,
+                    return TickerMode(
+                      enabled: index == _currentPage,
+                      child: _OnboardingSlide(
+                        key: ValueKey(
+                          'onboarding-slide-$index-${_pageRevisions[index]}',
+                        ),
+                        index: index,
+                        pageController: _pageController,
+                        data: data,
+                      ),
                     );
                   },
                 ),
@@ -443,6 +552,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         (index) => _OnboardingIndicator(
                           active: index == _currentPage,
                           index: index,
+                          pageController: _pageController,
                         ),
                       ),
                     ),
@@ -462,6 +572,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     _MotionActionButton(
                       key: const ValueKey('onboardingPrimaryAction'),
                       onPressed: _isSaving ? null : _next,
+                      progress: (_currentPage + 1) / _pages.length,
                       child: AnimatedSwitcher(
                         duration: MotionPrefs.duration(
                           context,
@@ -479,8 +590,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               )
                             : Text(
                                 _currentPage == _pages.length - 1
-                                    ? 'Get Started'
-                                    : 'Next',
+                                    ? 'Get started'
+                                    : 'Continue',
                                 key: ValueKey(
                                   _currentPage == _pages.length - 1
                                       ? 'getStarted'
@@ -567,17 +678,10 @@ class _OnboardingSlide extends StatelessWidget {
                   child: RepaintBoundary(
                     child: AnimatedBuilder(
                       animation: pageController,
-                      builder: (context, illustration) {
-                        final page = pageController.hasClients
-                            ? pageController.page ?? index.toDouble()
-                            : index.toDouble();
-                        final parallax = (index - page) * 24;
-                        return Transform.translate(
-                          offset: Offset(parallax, 0),
-                          child: illustration,
-                        );
-                      },
-                      child: _OnboardingIllustration(index: index),
+                      builder: (context, _) => _OnboardingIllustration(
+                        index: index,
+                        pageController: pageController,
+                      ),
                     ),
                   ),
                 ),
@@ -625,34 +729,110 @@ class _OnboardingSlide extends StatelessWidget {
   }
 }
 
-class _OnboardingIllustration extends StatelessWidget {
-  const _OnboardingIllustration({required this.index});
+class _OnboardingIllustration extends StatefulWidget {
+  const _OnboardingIllustration({
+    required this.index,
+    required this.pageController,
+  });
 
   final int index;
+  final PageController pageController;
+
+  @override
+  State<_OnboardingIllustration> createState() =>
+      _OnboardingIllustrationState();
+}
+
+class _OnboardingIllustrationState extends State<_OnboardingIllustration>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(vsync: this, duration: AppDurations.hero);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MotionPrefs.reduceMotion(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      _pulse
+        ..stop()
+        ..value = 0;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final page = widget.pageController.hasClients
+        ? widget.pageController.page ?? widget.index.toDouble()
+        : widget.index.toDouble();
+    final distance = (page - widget.index).abs().clamp(0.0, 1.0).toDouble();
+    final visibility = (1 - distance * .35).clamp(.65, 1.0).toDouble();
     return SizedBox(
       height: 230,
       width: double.infinity,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: 210,
-            height: 210,
-            decoration: BoxDecoration(
-              color: DocuMindColors.tint,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: DocuMindColors.primary.withValues(alpha: .08),
+      child: Opacity(
+        opacity: visibility,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Transform.translate(
+              offset: Offset((widget.index - page) * 7.2, 0),
+              child: AnimatedBuilder(
+                animation: _pulse,
+                builder: (context, child) => Transform.scale(
+                  scale: 1 + _pulse.value * .015,
+                  child: child,
+                ),
+                child: Container(
+                  width: 210,
+                  height: 210,
+                  decoration: BoxDecoration(
+                    color: DocuMindColors.tint,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: DocuMindColors.primary.withValues(alpha: .08),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-          if (index == 0) _SearchIllustration(),
-          if (index == 1) _CitationIllustration(),
-          if (index == 2) _PrivacyIllustration(),
-        ],
+            if (largeText)
+              Icon(
+                switch (widget.index) {
+                  0 => Icons.manage_search_rounded,
+                  1 => Icons.article_outlined,
+                  _ => Icons.privacy_tip_outlined,
+                },
+                size: 96,
+                color: Theme.of(context).colorScheme.primary,
+              )
+            else
+              Transform.translate(
+                offset: Offset((widget.index - page) * 14.4, 0),
+                child: Transform.scale(
+                  scale: .97 + visibility * .03,
+                  child: switch (widget.index) {
+                    0 => _SearchIllustration(),
+                    1 => _CitationIllustration(),
+                    _ => _PrivacyIllustration(),
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -959,26 +1139,46 @@ class _PrivacyIllustration extends StatelessWidget {
 }
 
 class _OnboardingIndicator extends StatelessWidget {
-  const _OnboardingIndicator({required this.active, required this.index});
+  const _OnboardingIndicator({
+    required this.active,
+    required this.index,
+    required this.pageController,
+  });
 
   final bool active;
   final int index;
+  final PageController pageController;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: 'Page ${index + 1}',
       selected: active,
-      child: AnimatedContainer(
-        duration: MotionPrefs.duration(context, AppDurations.fast),
-        curve: AppCurves.easeOutCubic,
-        width: active ? 26 : 7,
-        height: 7,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(
-          color: active ? DocuMindColors.primary : DocuMindColors.outline,
-          borderRadius: BorderRadius.circular(8),
-        ),
+      child: AnimatedBuilder(
+        animation: pageController,
+        builder: (context, _) {
+          final page = pageController.hasClients
+              ? pageController.page ?? index.toDouble()
+              : index.toDouble();
+          final distance = (page - index).abs().clamp(0.0, 1.0).toDouble();
+          final progress = (1 - distance).toDouble();
+          final width = MotionPrefs.reduceMotion(context)
+              ? (active ? 26.0 : 7.0)
+              : 7.0 + progress * 19;
+          return AnimatedContainer(
+            duration: MotionPrefs.duration(context, AppDurations.instant),
+            curve: AppCurves.easeOutCubic,
+            width: width,
+            height: 7,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: progress > .5
+                  ? DocuMindColors.primary
+                  : DocuMindColors.outline,
+              borderRadius: BorderRadius.circular(8),
+            ),
+          );
+        },
       ),
     );
   }
@@ -989,10 +1189,12 @@ class _MotionActionButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     required this.child,
+    this.progress,
   });
 
   final VoidCallback? onPressed;
   final Widget child;
+  final double? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -1006,14 +1208,41 @@ class _MotionActionButton extends StatelessWidget {
         child: SizedBox(
           width: double.infinity,
           height: 52,
-          child: Center(
-            child: AnimatedSwitcher(
-              duration: MotionPrefs.duration(context, AppDurations.fast),
-              child: DefaultTextStyle(
-                key: ValueKey(child.key),
-                style: const TextStyle(color: Colors.white),
-                child: child,
-              ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (progress != null)
+                  Align(
+                    alignment: Alignment.bottomLeft,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: progress!),
+                      duration: MotionPrefs.duration(
+                        context,
+                        AppDurations.base,
+                      ),
+                      builder: (context, value, _) => FractionallySizedBox(
+                        widthFactor: value,
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          height: 3,
+                          color: Colors.white.withValues(alpha: .5),
+                        ),
+                      ),
+                    ),
+                  ),
+                Center(
+                  child: AnimatedSwitcher(
+                    duration: MotionPrefs.duration(context, AppDurations.fast),
+                    child: DefaultTextStyle(
+                      key: ValueKey(child.key),
+                      style: const TextStyle(color: Colors.white),
+                      child: child,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1144,6 +1373,7 @@ class _SearchHomeScreenState extends State<SearchHomeScreen> {
                                             onOpenFile: () => _openScreen(
                                               context,
                                               const DocumentPreviewScreen(),
+                                              containerTransform: true,
                                             ),
                                           ),
                                         if (_selectedMatchTab != 1)
@@ -1184,9 +1414,11 @@ class _SearchHomeScreenState extends State<SearchHomeScreen> {
                                                 title: 'Rental_Lease_2026.pdf',
                                                 subtitle: 'Downloads · 2.4 MB',
                                                 match: '98%',
+                                                heroTitle: true,
                                                 onTap: () => _openScreen(
                                                   context,
                                                   const DocumentPreviewScreen(),
+                                                  containerTransform: true,
                                                 ),
                                               ),
                                               const SizedBox(height: 7),
@@ -1202,6 +1434,7 @@ class _SearchHomeScreenState extends State<SearchHomeScreen> {
                                                 onTap: () => _openScreen(
                                                   context,
                                                   const DocumentPreviewScreen(),
+                                                  containerTransform: true,
                                                 ),
                                               ),
                                               const SizedBox(height: 9),
@@ -1209,6 +1442,7 @@ class _SearchHomeScreenState extends State<SearchHomeScreen> {
                                                 onTap: () => _openScreen(
                                                   context,
                                                   const DocumentPreviewScreen(),
+                                                  containerTransform: true,
                                                 ),
                                               ),
                                             ],
@@ -1264,12 +1498,18 @@ class _SearchHomeScreenState extends State<SearchHomeScreen> {
                   if (index == 1) {
                     _openScreen(context, const FolderSettingsScreen());
                   } else if (index == 3) {
-                    _showMessage(context, 'Profile settings are a UI demo.');
+                    _openScreen(context, const ProfileScreen());
                   }
                 },
                 onAdd: () =>
                     _openScreen(context, const StorageOnboardingScreen()),
               ),
+            ),
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 8,
+              left: 0,
+              right: 0,
+              child: const ConnectivityBanner(),
             ),
           ],
         ),
@@ -1389,6 +1629,7 @@ class _GradientHeader extends StatelessWidget {
     this.trailing,
     this.showMascot = false,
     this.height = 164,
+    this.heroTitle = false,
   });
 
   final String title;
@@ -1397,6 +1638,7 @@ class _GradientHeader extends StatelessWidget {
   final Widget? trailing;
   final bool showMascot;
   final double height;
+  final bool heroTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -1432,7 +1674,7 @@ class _GradientHeader extends StatelessWidget {
                 style: IconButton.styleFrom(
                   backgroundColor: Colors.white.withValues(alpha: .16),
                   foregroundColor: Colors.white,
-                  minimumSize: const Size(36, 36),
+                  minimumSize: const Size(48, 48),
                   padding: EdgeInsets.zero,
                 ),
                 icon: const Icon(Icons.arrow_back_rounded, size: 19),
@@ -1447,16 +1689,35 @@ class _GradientHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: Colors.white,
-                      fontSize: 22,
-                      height: 1.15,
-                    ),
-                  ),
+                  heroTitle
+                      ? Hero(
+                          tag: 'rental-lease-title',
+                          child: Material(
+                            color: Colors.transparent,
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    color: Colors.white,
+                                    fontSize: 22,
+                                    height: 1.15,
+                                  ),
+                            ),
+                          ),
+                        )
+                      : Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontSize: 22,
+                                height: 1.15,
+                              ),
+                        ),
                   const SizedBox(height: 5),
                   Text(
                     subtitle,
@@ -1558,7 +1819,7 @@ class _SearchPanel extends StatelessWidget {
                 style: TextButton.styleFrom(
                   foregroundColor: DocuMindColors.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 5),
-                  visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(48, 48),
                 ),
                 icon: const Icon(Icons.sync_rounded, size: 14),
                 label: const Text(
@@ -1660,29 +1921,36 @@ class _MatchTab extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: DocuMindColors.primary.withValues(alpha: .08),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: selected ? DocuMindColors.primary : DocuMindColors.muted,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: AnimatedContainer(
+              duration: MotionPrefs.duration(context, AppDurations.fast),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(
+                color: selected ? Colors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: DocuMindColors.primary.withValues(alpha: .08),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: selected
+                      ? DocuMindColors.primary
+                      : DocuMindColors.muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ),
@@ -1711,7 +1979,7 @@ class _HeroIconButton extends StatelessWidget {
       style: IconButton.styleFrom(
         backgroundColor: Colors.white.withValues(alpha: .17),
         foregroundColor: Colors.white,
-        minimumSize: const Size(34, 34),
+        minimumSize: const Size(48, 48),
         padding: EdgeInsets.zero,
       ),
       icon: Icon(icon, size: 18),
@@ -1943,7 +2211,7 @@ class _SearchBoxState extends State<_SearchBox> {
             style: IconButton.styleFrom(
               backgroundColor: DocuMindColors.blackAction,
               foregroundColor: Colors.white,
-              minimumSize: const Size(36, 36),
+              minimumSize: const Size(48, 48),
               padding: EdgeInsets.zero,
             ),
             icon: const Icon(Icons.arrow_upward_rounded, size: 18),
@@ -2107,8 +2375,10 @@ class _AnswerCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 9),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               FilledButton.tonalIcon(
                 onPressed: onFollowUp,
@@ -2116,8 +2386,7 @@ class _AnswerCard extends StatelessWidget {
                   foregroundColor: DocuMindColors.primary,
                   backgroundColor: DocuMindColors.tint,
                   padding: const EdgeInsets.symmetric(horizontal: 11),
-                  minimumSize: const Size(0, 30),
-                  visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(0, 48),
                 ),
                 icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14),
                 label: const Text('Follow up', style: TextStyle(fontSize: 11)),
@@ -2128,8 +2397,7 @@ class _AnswerCard extends StatelessWidget {
                   foregroundColor: Colors.white,
                   backgroundColor: DocuMindColors.blackAction,
                   padding: const EdgeInsets.symmetric(horizontal: 11),
-                  minimumSize: const Size(0, 30),
-                  visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(0, 48),
                 ),
                 icon: const Icon(Icons.open_in_new_rounded, size: 14),
                 label: const Text('Open file', style: TextStyle(fontSize: 11)),
@@ -2204,6 +2472,7 @@ class _FileMatchTile extends StatelessWidget {
     required this.subtitle,
     required this.match,
     required this.onTap,
+    this.heroTitle = false,
   });
 
   final IconData icon;
@@ -2212,9 +2481,16 @@ class _FileMatchTile extends StatelessWidget {
   final String subtitle;
   final String match;
   final VoidCallback onTap;
+  final bool heroTitle;
 
   @override
   Widget build(BuildContext context) {
+    final titleText = Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 13),
+    );
     return PressableScale(
       onTap: onTap,
       child: _SurfaceCard(
@@ -2233,13 +2509,12 @@ class _FileMatchTile extends StatelessWidget {
             ),
             child: Icon(icon, color: iconColor),
           ),
-          title: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontSize: 13),
-          ),
+          title: heroTitle
+              ? Hero(
+                  tag: 'rental-lease-title',
+                  child: Material(color: Colors.transparent, child: titleText),
+                )
+              : titleText,
           subtitle: Text(
             subtitle,
             style: Theme.of(context).textTheme.bodyMedium
@@ -2358,7 +2633,7 @@ class _FollowUpCard extends StatelessWidget {
               style: IconButton.styleFrom(
                 backgroundColor: DocuMindColors.blackAction,
                 foregroundColor: Colors.white,
-                minimumSize: const Size(40, 40),
+                minimumSize: const Size(48, 48),
               ),
               icon: const Icon(Icons.send_rounded, size: 18),
             ),
@@ -2376,38 +2651,51 @@ class _PhoneIndexCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final manageAction = TextButton(
+      onPressed: onManage,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        minimumSize: const Size(48, 48),
+      ),
+      child: const Text(
+        'Manage 4 folders  ›',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+    final title = Text(
+      'Phone Index',
+      style: Theme.of(context).textTheme.titleMedium,
+    );
     return _SurfaceCard(
       padding: const EdgeInsets.all(17),
       child: Column(
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.folder_copy_outlined,
-                color: DocuMindColors.primary,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  'Phone Index',
-                  style: Theme.of(context).textTheme.titleMedium,
+          if (largeText) ...[
+            Row(
+              children: [
+                const Icon(
+                  Icons.folder_copy_outlined,
+                  color: DocuMindColors.primary,
                 ),
-              ),
-              TextButton(
-                onPressed: onManage,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  visualDensity: VisualDensity.compact,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                const SizedBox(width: 9),
+                Expanded(child: title),
+              ],
+            ),
+            Align(alignment: Alignment.centerRight, child: manageAction),
+          ] else
+            Row(
+              children: [
+                const Icon(
+                  Icons.folder_copy_outlined,
+                  color: DocuMindColors.primary,
                 ),
-                child: const Text(
-                  'Manage 4 folders  ›',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 9),
+                Expanded(child: title),
+                manageAction,
+              ],
+            ),
           const Divider(height: 20),
           const Row(
             children: [
@@ -2438,7 +2726,7 @@ class _IndexCount extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        AnimatedCounter(
+        AnimatedNumber(
           value: double.tryParse(count) ?? 0,
           semanticsLabel: '$label indexed',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18),
@@ -2494,6 +2782,43 @@ class _BottomDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final children = [
+      _DockItem(
+        icon: Icons.home_rounded,
+        label: 'Home',
+        selected: selectedTab == 0,
+        onTap: () => onSelect(0),
+      ),
+      _DockItem(
+        icon: Icons.folder_outlined,
+        label: 'Files',
+        selected: selectedTab == 1,
+        onTap: () => onSelect(1),
+      ),
+      IconButton.filled(
+        onPressed: onAdd,
+        tooltip: 'Add folders',
+        style: IconButton.styleFrom(
+          backgroundColor: DocuMindColors.blackAction,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(48, 48),
+        ),
+        icon: const Icon(Icons.add_rounded, size: 25),
+      ),
+      _DockItem(
+        icon: Icons.chat_bubble_outline_rounded,
+        label: 'Chat',
+        selected: selectedTab == 2,
+        onTap: () => onSelect(2),
+      ),
+      _DockItem(
+        icon: Icons.person_outline_rounded,
+        label: 'Profile',
+        selected: selectedTab == 3,
+        onTap: () => onSelect(3),
+      ),
+    ];
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
@@ -2507,45 +2832,17 @@ class _BottomDock extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _DockItem(
-            icon: Icons.home_rounded,
-            label: 'Home',
-            selected: selectedTab == 0,
-            onTap: () => onSelect(0),
-          ),
-          _DockItem(
-            icon: Icons.folder_outlined,
-            label: 'Files',
-            selected: selectedTab == 1,
-            onTap: () => onSelect(1),
-          ),
-          IconButton.filled(
-            onPressed: onAdd,
-            tooltip: 'Add folders',
-            style: IconButton.styleFrom(
-              backgroundColor: DocuMindColors.blackAction,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(48, 48),
+      child: largeText
+          ? Wrap(
+              alignment: WrapAlignment.spaceAround,
+              spacing: 4,
+              runSpacing: 4,
+              children: children,
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: children,
             ),
-            icon: const Icon(Icons.add_rounded, size: 25),
-          ),
-          _DockItem(
-            icon: Icons.chat_bubble_outline_rounded,
-            label: 'Chat',
-            selected: selectedTab == 2,
-            onTap: () => onSelect(2),
-          ),
-          _DockItem(
-            icon: Icons.person_outline_rounded,
-            label: 'Profile',
-            selected: selectedTab == 3,
-            onTap: () => onSelect(3),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -2574,36 +2871,39 @@ class _DockItem extends StatelessWidget {
         onTap();
       },
       borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedSwitcher(
-              duration: MotionPrefs.duration(context, AppDurations.fast),
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(scale: animation, child: child),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedSwitcher(
+                duration: MotionPrefs.duration(context, AppDurations.fast),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(scale: animation, child: child),
+                ),
+                child: Icon(
+                  icon,
+                  key: ValueKey('$label-$selected'),
+                  size: 19,
+                  color: color,
+                ),
               ),
-              child: Icon(
-                icon,
-                key: ValueKey('$label-$selected'),
-                size: 19,
-                color: color,
+              const SizedBox(height: 3),
+              AnimatedDefaultTextStyle(
+                duration: MotionPrefs.duration(context, AppDurations.fast),
+                curve: AppCurves.easeOutCubic,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 9,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+                child: Text(label),
               ),
-            ),
-            const SizedBox(height: 3),
-            AnimatedDefaultTextStyle(
-              duration: MotionPrefs.duration(context, AppDurations.fast),
-              curve: AppCurves.easeOutCubic,
-              style: TextStyle(
-                color: color,
-                fontSize: 9,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-              child: Text(label),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2670,12 +2970,16 @@ class _ScanProgressScreenState extends State<ScanProgressScreen> {
                                               ),
                                             ),
                                             const SizedBox(width: 7),
-                                            Text(
-                                              'Indexing storage',
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium
-                                                  ?.copyWith(fontSize: 14),
+                                            Expanded(
+                                              child: Text(
+                                                'Indexing storage',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleMedium
+                                                    ?.copyWith(fontSize: 14),
+                                              ),
                                             ),
                                           ],
                                         ),
@@ -2874,25 +3178,45 @@ class _ScanProgressScreenState extends State<ScanProgressScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
+                              if (MediaQuery.textScalerOf(context).scale(1) >
+                                  1.3)
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
                                       'Indexed so far',
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleMedium,
                                     ),
-                                  ),
-                                  Text(
-                                    'Ready as files are scanned',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(fontSize: 9),
-                                  ),
-                                ],
-                              ),
+                                    Text(
+                                      'Ready as files are scanned',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium,
+                                    ),
+                                  ],
+                                )
+                              else
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Indexed so far',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Ready as files are scanned',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(fontSize: 9),
+                                    ),
+                                  ],
+                                ),
                               const SizedBox(height: 14),
                               const Row(
                                 children: [
@@ -3039,6 +3363,7 @@ class _DocumentPreviewScreenState extends State<DocumentPreviewScreen> {
                 title: 'Rental_Lease_2026.pdf',
                 subtitle: 'Downloads · 2.4 MB · 12 pages',
                 onBack: () => Navigator.of(context).maybePop(),
+                heroTitle: true,
                 trailing: _HeroIconButton(
                   icon: Icons.ios_share_rounded,
                   tooltip: 'Share',
@@ -3658,6 +3983,96 @@ class _FolderChoiceTile extends StatelessWidget {
   }
 }
 
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return _SubpageScaffold(
+      title: 'Profile',
+      subtitle: 'A private workspace for your documents.',
+      onBack: () => Navigator.of(context).maybePop(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        children: [
+          _SurfaceCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                CircleAvatar(
+                  radius: 34,
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer,
+                  child: Icon(
+                    Icons.person_outline_rounded,
+                    size: 34,
+                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Your local workspace',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Sign-in isn’t part of this demo. Your documents stay on this device.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _SurfaceCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              minVerticalPadding: 12,
+              leading: Icon(
+                Icons.folder_copy_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: Text(
+                'Folders & Index',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              subtitle: Text(
+                'Choose folders and on-device search preferences',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _openScreen(context, const FolderSettingsScreen()),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _SurfaceCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              minVerticalPadding: 12,
+              leading: Icon(
+                Icons.replay_rounded,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: Text(
+                'Replay introduction',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              subtitle: Text(
+                'See how DocuMind finds documents and cites answers',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _replayOnboarding(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class FolderSettingsScreen extends StatefulWidget {
   const FolderSettingsScreen({super.key});
 
@@ -3780,6 +4195,36 @@ class _FolderSettingsScreenState extends State<FolderSettingsScreen> {
                       _openScreen(context, const ScanProgressScreen()),
                   icon: const Icon(Icons.sync_rounded, size: 17),
                   label: const Text('Rebuild'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _SurfaceCard(
+            padding: const EdgeInsets.all(15),
+            child: Row(
+              children: [
+                const Icon(Icons.replay_rounded, color: DocuMindColors.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'App introduction',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(
+                        'Replay the DocuMind introduction',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _replayOnboarding(context),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  child: const Text('Replay'),
                 ),
               ],
             ),
