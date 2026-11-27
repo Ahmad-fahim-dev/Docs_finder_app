@@ -66,7 +66,16 @@ Rule: where the PRD is silent, choose the simplest option and record it.
 
 ## M1 decisions
 
-_(to be filled)_
+- **D-016 JWT implementation pins:** use `PyJWT[crypto]==2.12.1` and
+  `cryptography==50.0.2`; JWKS cache lifetime defaults to 300 seconds and an
+  unknown `kid` uses PyJWKClient's single-refresh behavior. Keep ES256 as the
+  default and enable HS256 only when explicitly configured with a secret of at
+  least 32 bytes. The owner still needs to confirm the hosted project's signing
+  mode (OWNER-TASK-1).
+- Local JWT tests generate ES256 keys and fake the JWKS client; they make no
+  network calls and do not read `backend/.env`. No project-scoped Supabase MCP
+  connection is available in this workspace yet. Migrations and RLS still need
+  a hosted project or a permitted non-Docker test database.
 
 ## M2 decisions
 

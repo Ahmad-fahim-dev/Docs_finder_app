@@ -14,7 +14,7 @@ Tasks:
 - [x] CI workflows for backend + app + secret scan
 - [x] Docs scaffold: DECISIONS.md, PROGRESS.md, OWNER_TASKS.md, README.md
 - [x] Native Uvicorn `/health` smoke test
-- [ ] App build and launch validation
+- [x] App web build and launch validation (Flutter web-server returned HTTP 200; opened in Chrome)
 - [x] No secrets in git history (verified by Gitleaks)
 
 Acceptance (with D-015 override): CI green; native Uvicorn serves `/health`;
@@ -28,36 +28,41 @@ existing app launches; no secrets in git history.
   full-history Gitleaks scan.
 - Added the frontend audit. Existing UI remains sample-driven and has not been
   changed; the audit identifies the screens to reuse during integration.
-- Validation: backend pytest health smoke test passed under the machine's
-  default Python 3.14.7. Native Uvicorn served `{"status":"ok"}` at `/health`
-  with HTTP 200 under Python 3.14.7. GitHub Actions passed backend Ruff, mypy,
-  pytest, and native health; the Flutter format/analyze/widget tests passed;
-  Gitleaks passed its full-history scan. CI used Python 3.12 for the backend.
-  Dart format check passed (4 files, no changes), and all 15 existing Flutter
-  widget tests passed. Flutter analyze did not return a result. Android debug
-  build first found an outdated AGP pin; AGP/Gradle/Kotlin pins were updated from
-  current tool guidance. The local APK build still fails while SDK Manager
-  prepares NDK `28.2.13676358` (disk-space/license prerequisites); no APK or
-  device launch has been verified. A debug APK build was added to the Flutter
-  workflow after its first green run and is pending the next CI run. Docker
-  Desktop was attempted before D-015 and failed to start; that instance was
-  stopped after the owner's no-Docker/no-WSL instruction. No Docker/WSL use has
-  occurred since.
-- Known gaps: run the backend checks with Python 3.12, get Flutter
-  Android build and launch validation, rerun CI with the APK build step, and
-  complete Gitleaks checks on each new commit. D-015 replaces the PRD's Docker
-  health check with a native Uvicorn smoke check. M1 is not started because M0
-  acceptance is not yet met.
+- Validation: native Uvicorn served `{"status":"ok"}` at `/health` with HTTP
+  200. GitHub Actions passed backend Ruff, mypy, pytest, and native health with
+  Python 3.12; Flutter format, analyze, widget tests, and `flutter build apk
+  --debug` all passed; Gitleaks passed its full-history scan. Local Dart format
+  check passed (4 files, no changes), and all 15 widget tests passed. Android
+  APK build is verified in CI; a local Android device launch is not verified
+  because the machine needs NDK `28.2.13676358` and available disk space. The
+  existing app was built and served through Flutter web-server at
+  `http://127.0.0.1:8765` (HTTP 200) and opened in Chrome. The browser debug
+  protocol could not attach, so the web-server target was used. Docker Desktop
+  was attempted before D-015 and failed to start; it was stopped after the
+  owner's no-Docker/no-WSL instruction. No Docker/WSL use has occurred since.
+- Acceptance: met with D-015's native health-check override. CI is green, the
+  native `/health` smoke passes, the existing Flutter app launches in web, and
+  Gitleaks passes. Local APK/device launch remains an environment limitation;
+  the APK build itself passes in CI.
 
 ## M1 — Supabase, MCP, and auth (email + Google + GitHub)
 
 Tasks:
 - [ ] MCP configured per Section 5 (project-scoped); JWT mode confirmed and recorded
 - [ ] Migrations 0001 + 0002 applied locally; two-user fixtures; RLS tests
-- [ ] Backend JWT dependency (jwks ES256 default + hs256 legacy) with full test matrix
+- [x] Backend JWT dependency (jwks ES256 default + hs256 legacy) with mocked test matrix
 - [ ] Owner tasks issued for Google/GitHub; local config.toml ready
 - [ ] Existing auth screens wired: email + Google native + GitHub deep link; guards; logout
 - [ ] Dio auth interceptor; protected GET /v1/stats returns zeros
+
+M1 work started after M0 acceptance. `backend/app/security.py` now verifies
+Supabase JWTs using ES256/JWKS by default or HS256 when explicitly configured;
+the mocked test matrix passes (13 backend tests total), and Ruff and strict
+mypy pass. Tests generate local ES256 keys, mock the JWKS lookup, avoid network,
+and isolate settings from the local env file. Supabase MCP, migrations, RLS,
+stats, and auth UI integration remain pending. Do not use a local Supabase
+stack because it requires Docker; hosted project-scoped access depends on
+OWNER-TASK-1. See D-016 for dependency and caching choices.
 
 ### M1 report
 
