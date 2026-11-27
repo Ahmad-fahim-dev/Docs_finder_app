@@ -1,6 +1,6 @@
 # DocuMind
 
-A frontend-only Flutter demo of an on-device document search assistant. The app reproduces the supplied DocuMind designs with five connected screens:
+A frontend-only Flutter demo of a document-search experience. All documents, file counts, matches, and scan progress shown in the UI are sample content; the app does not access device files or a backend. The app reproduces the supplied DocuMind designs with five connected screens:
 
 - Search home with sample answers and matching files
 - Scanning progress
@@ -14,6 +14,14 @@ A frontend-only Flutter demo of an on-device document search assistant. The app 
 Reusable motion components provide subtle entrance, stagger, press, counter, skeleton, and route-transition primitives. Motion honors the system reduce-animations preference. Onboarding can be replayed from Folder & Index settings. The existing theme and local demo interactions are preserved.
 
 Navigation, folder selection, settings, and scan controls use local demo state. No storage permissions are requested, no files are read or changed, and AI search is not connected.
+
+## UI review skill
+
+The workspace includes the MIT-licensed [Unslop Anything skill](.github/skills/unslop-anything/SKILL.md) for reviewing and treating Flutter UI while respecting the existing DocuMind theme and app boundaries. Ask Copilot to review or polish a screen, or run its static detector:
+
+```sh
+node .github/skills/unslop-anything/scripts/detect.js lib --platform universal --json
+```
 
 ## Run
 

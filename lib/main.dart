@@ -295,7 +295,7 @@ class _SplashScreen extends StatelessWidget {
               Text('DocuMind', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 5),
               Text(
-                'Your documents, easier to find.',
+                'Try a sample document search.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
@@ -416,17 +416,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _OnboardingPageData(
       eyebrow: 'SEARCH NATURALLY',
       title: 'Find the right file, faster.',
-      description: 'Ask for what you remember. DocuMind finds the leases, receipts, and notes already on your phone.',
+      description: 'Try a sample search for a lease, receipt, or note.',
     ),
     _OnboardingPageData(
       eyebrow: 'ANSWERS WITH SOURCES',
       title: 'See exactly where it came from.',
-      description: 'Get a clear answer with the matching document and cited passage right beside it.',
+      description: 'Sample answers show the matching file and cited passage.',
     ),
     _OnboardingPageData(
-      eyebrow: 'PRIVATE BY DESIGN',
-      title: 'Your documents stay yours.',
-      description: 'Choose the folders to index. Your documents stay on your device in this local-first experience.',
+      eyebrow: 'STORAGE PREVIEW',
+      title: 'See the folder setup.',
+      description:
+          'Explore folder selection in the demo; no files are read or changed.',
     ),
   ];
 
@@ -1000,7 +1001,7 @@ class _CitationIllustration extends StatelessWidget {
                 SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'AI answer',
+                    'Sample answer',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1383,7 +1384,7 @@ class _SearchHomeScreenState extends State<SearchHomeScreen> {
                                             children: [
                                               Expanded(
                                                 child: Text(
-                                                  'Top matching files',
+                                                  'Sample matches',
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: Theme.of(context)
@@ -1392,7 +1393,7 @@ class _SearchHomeScreenState extends State<SearchHomeScreen> {
                                                 ),
                                               ),
                                               Text(
-                                                '3 found',
+                                                '3 files',
                                                 style: Theme.of(context)
                                                     .textTheme
                                                     .bodyMedium,
@@ -1573,8 +1574,10 @@ class _HomeHeader extends StatelessWidget {
                   _HeroIconButton(
                     icon: Icons.notifications_none_rounded,
                     tooltip: 'Notifications',
-                    onPressed: () =>
-                        _showMessage(context, 'You are all caught up.'),
+                    onPressed: () => _showMessage(
+                      context,
+                      'Notifications are not available in this preview.',
+                    ),
                   ),
                   const SizedBox(width: 8),
                   _HeroIconButton(
@@ -1594,7 +1597,7 @@ class _HomeHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Hello, Maya!',
+                    'Search a document',
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       color: Colors.white,
                       fontSize: 23,
@@ -1603,7 +1606,7 @@ class _HomeHeader extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Ask AI to find any document on your phone',
+                    'Try a question across sample documents',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Colors.white.withValues(alpha: .9),
                       fontSize: 12,
@@ -1741,8 +1744,8 @@ class _GradientHeader extends StatelessWidget {
   }
 }
 
-class _OnDevicePill extends StatelessWidget {
-  const _OnDevicePill();
+class _DemoPreviewPill extends StatelessWidget {
+  const _DemoPreviewPill();
 
   @override
   Widget build(BuildContext context) {
@@ -1756,13 +1759,13 @@ class _OnDevicePill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            Icons.lock_outline_rounded,
+            Icons.info_outline_rounded,
             size: 12,
             color: DocuMindColors.primary,
           ),
           SizedBox(width: 5),
           Text(
-            'On-device only',
+            'Demo preview',
             style: TextStyle(
               color: DocuMindColors.primary,
               fontSize: 9,
@@ -1797,18 +1800,9 @@ class _SearchPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: const BoxDecoration(
-                  color: DocuMindColors.green,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  'Storage active · 1,284 files',
+                  'Sample index · 1,284 files',
                   style: Theme.of(context).textTheme.labelLarge
                       ?.copyWith(fontSize: 11, color: DocuMindColors.ink),
                 ),
@@ -1823,7 +1817,7 @@ class _SearchPanel extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.sync_rounded, size: 14),
                 label: const Text(
-                  'Re-scan',
+                  'Preview scan',
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -2198,7 +2192,7 @@ class _SearchBoxState extends State<_SearchBox> {
               onSubmitted: (_) => widget.onSubmit(),
               style: const TextStyle(fontSize: 12, color: DocuMindColors.ink),
               decoration: const InputDecoration(
-                hintText: 'Ask AI to find a document',
+                hintText: 'Search sample documents',
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
@@ -2290,12 +2284,12 @@ class _AnswerCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'AI answer',
+                      'Sample answer',
                       style: Theme.of(context).textTheme.titleMedium
                           ?.copyWith(fontSize: 13),
                     ),
                     Text(
-                      'From 3 documents on device',
+                      'From 3 sample documents',
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(fontSize: 9),
                     ),
@@ -2665,7 +2659,7 @@ class _PhoneIndexCard extends StatelessWidget {
       ),
     );
     final title = Text(
-      'Phone Index',
+      'Sample index',
       style: Theme.of(context).textTheme.titleMedium,
     );
     return _SurfaceCard(
@@ -2728,7 +2722,7 @@ class _IndexCount extends StatelessWidget {
       children: [
         AnimatedNumber(
           value: double.tryParse(count) ?? 0,
-          semanticsLabel: '$label indexed',
+          semanticsLabel: '$label in sample index',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18),
         ),
         const SizedBox(height: 2),
@@ -2755,12 +2749,12 @@ class _StorageAccessCard extends StatelessWidget {
           child: Icon(Icons.folder_open_rounded, color: DocuMindColors.primary),
         ),
         title: Text(
-          'Phone storage access',
+          'Storage access preview',
           style: Theme.of(context).textTheme.titleMedium
               ?.copyWith(fontSize: 14),
         ),
         subtitle: Text(
-          'Your files stay on this device.',
+          'See how local folders would be selected.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         trailing: const Icon(Icons.chevron_right_rounded),
@@ -2933,10 +2927,10 @@ class _ScanProgressScreenState extends State<ScanProgressScreen> {
             child: Column(
               children: [
                 _GradientHeader(
-                  title: 'Scanning files',
-                  subtitle: 'Reading PDFs, docs, and scans locally for instant AI search.',
+                  title: 'Sample scan',
+                  subtitle: 'Example progress only; no files are read.',
                   onBack: () => Navigator.of(context).maybePop(),
-                  trailing: const _OnDevicePill(),
+                  trailing: const _DemoPreviewPill(),
                   showMascot: true,
                   height: 164,
                 ),
@@ -2961,18 +2955,9 @@ class _ScanProgressScreenState extends State<ScanProgressScreen> {
                                       children: [
                                         Row(
                                           children: [
-                                            Container(
-                                              width: 7,
-                                              height: 7,
-                                              decoration: const BoxDecoration(
-                                                color: DocuMindColors.primary,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 7),
                                             Expanded(
                                               child: Text(
-                                                'Indexing storage',
+                                                'Demo indexing progress',
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: Theme.of(context)
@@ -2985,7 +2970,7 @@ class _ScanProgressScreenState extends State<ScanProgressScreen> {
                                         ),
                                         const SizedBox(height: 5),
                                         Text(
-                                          '874 of 1,284 documents',
+                                          '874 of 1,284 sample files',
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodyMedium
@@ -3017,7 +3002,7 @@ class _ScanProgressScreenState extends State<ScanProgressScreen> {
                                 ),
                                 curve: AppCurves.easeOutCubic,
                                 builder: (context, progress, _) => Semantics(
-                                  label: 'Scan progress',
+                                  label: 'Sample scan progress',
                                   value: '${(progress * 100).round()}%',
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(20),
@@ -3060,7 +3045,7 @@ class _ScanProgressScreenState extends State<ScanProgressScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '~12s left',
+                                      'Demo',
                                       style: TextStyle(
                                         color: DocuMindColors.muted,
                                         fontSize: 10,
@@ -3130,7 +3115,7 @@ class _ScanProgressScreenState extends State<ScanProgressScreen> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      'Permitted folders',
+                                      'Sample folders',
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleMedium,
@@ -3184,13 +3169,13 @@ class _ScanProgressScreenState extends State<ScanProgressScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Indexed so far',
+                                      'Sample totals',
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleMedium,
                                     ),
                                     Text(
-                                      'Ready as files are scanned',
+                                      'Sample counts only',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium,
@@ -3202,14 +3187,14 @@ class _ScanProgressScreenState extends State<ScanProgressScreen> {
                                   children: [
                                     Expanded(
                                       child: Text(
-                                        'Indexed so far',
+                                        'Sample totals',
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleMedium,
                                       ),
                                     ),
                                     Text(
-                                      'Ready as files are scanned',
+                                      'Sample counts only',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium
@@ -3603,17 +3588,20 @@ class _DocumentPreviewScreenState extends State<DocumentPreviewScreen> {
                         icon: const Icon(Icons.chevron_right_rounded),
                       ),
                       const SizedBox(width: 4),
-                      FilledButton.icon(
-                        onPressed: () => _showMessage(
-                          context,
-                          'Ready to open in PDF viewer — external viewer not connected.',
+                      Tooltip(
+                        message: 'Open PDF',
+                        child: FilledButton.icon(
+                          onPressed: () => _showMessage(
+                            context,
+                            'The PDF viewer is not connected in this demo.',
+                          ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: DocuMindColors.blackAction,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                          label: const Text('PDF'),
                         ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: DocuMindColors.blackAction,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                        ),
-                        icon: const Icon(Icons.auto_awesome_rounded, size: 16),
-                        label: const Text('Ask AI'),
                       ),
                     ],
                   ),
@@ -3779,7 +3767,7 @@ class _StorageOnboardingScreenState extends State<StorageOnboardingScreen> {
   Widget build(BuildContext context) {
     return _SubpageScaffold(
       title: 'Step 1 of 2',
-      subtitle: 'Keep your documents private and on this device.',
+      subtitle: 'Preview folder selection; no files are read.',
       showMascot: true,
       trailing: TextButton(
         onPressed: () => Navigator.of(context).pop(),
@@ -3809,32 +3797,33 @@ class _StorageOnboardingScreenState extends State<StorageOnboardingScreen> {
           ),
           const SizedBox(height: 18),
           Text(
-            'Allow storage access',
+            'Preview storage access',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 8),
           Text(
-            'Search every PDF, note, and scan on your phone privately.',
+            'See how sample PDFs, notes, and scans could be organized.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 20),
           const _PrivacyFeature(
             icon: Icons.verified_user_rounded,
-            title: '100% on-device indexing',
-            description: 'Your documents stay on your phone. Nothing is uploaded to external servers.',
+            title: 'Local search preview',
+            description: 'This demo does not access or upload files.',
           ),
           const SizedBox(height: 10),
           const _PrivacyFeature(
             icon: Icons.document_scanner_rounded,
-            title: 'Reads PDFs, Docs & scans',
-            description: 'Built-in OCR understands text inside receipts, IDs, and saved screenshots.',
+            title: 'Sample document types',
+            description:
+                'The example flow includes PDFs, documents, and image scans.',
           ),
           const SizedBox(height: 22),
           Row(
             children: [
-              const Expanded(child: _SectionTitle('Folders to index')),
+              const Expanded(child: _SectionTitle('Folders to preview')),
               Text(
                 '$_selectedCount selected',
                 style: const TextStyle(
@@ -3848,7 +3837,7 @@ class _StorageOnboardingScreenState extends State<StorageOnboardingScreen> {
           const SizedBox(height: 10),
           _FolderChoiceTile(
             title: 'Downloads',
-            subtitle: '512 files detected',
+            subtitle: '512 sample files',
             icon: Icons.folder_rounded,
             checked: _selectedFolders[0],
             onChanged: (value) => setState(() => _selectedFolders[0] = value),
@@ -3856,7 +3845,7 @@ class _StorageOnboardingScreenState extends State<StorageOnboardingScreen> {
           const SizedBox(height: 8),
           _FolderChoiceTile(
             title: 'Documents',
-            subtitle: '644 files detected',
+            subtitle: '644 sample files',
             icon: Icons.folder_rounded,
             checked: _selectedFolders[1],
             onChanged: (value) => setState(() => _selectedFolders[1] = value),
@@ -3864,7 +3853,7 @@ class _StorageOnboardingScreenState extends State<StorageOnboardingScreen> {
           const SizedBox(height: 8),
           _FolderChoiceTile(
             title: 'Scans & images',
-            subtitle: '128 scans detected',
+            subtitle: '128 sample scans',
             icon: Icons.image_search_rounded,
             checked: _selectedFolders[2],
             onChanged: (value) => setState(() => _selectedFolders[2] = value),
@@ -3883,7 +3872,7 @@ class _StorageOnboardingScreenState extends State<StorageOnboardingScreen> {
               ),
             ),
             icon: const Icon(Icons.folder_open_rounded),
-            label: const Text('Allow storage & start scan'),
+            label: const Text('Preview indexing'),
           ),
           const SizedBox(height: 4),
           TextButton(
@@ -3990,7 +3979,7 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return _SubpageScaffold(
       title: 'Profile',
-      subtitle: 'A private workspace for your documents.',
+      subtitle: 'A sample workspace for this demo.',
       onBack: () => Navigator.of(context).maybePop(),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
@@ -4018,7 +4007,7 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Sign-in isn’t part of this demo. Your documents stay on this device.',
+                  'No account or file access is connected in this demo.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
@@ -4039,7 +4028,7 @@ class ProfileScreen extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               subtitle: Text(
-                'Choose folders and on-device search preferences',
+                'Preview folder and indexing controls',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
@@ -4090,9 +4079,8 @@ class _FolderSettingsScreenState extends State<FolderSettingsScreen> {
   Widget build(BuildContext context) {
     return _SubpageScaffold(
       title: 'Folders & Index',
-      subtitle:
-          'Choose which directories DocuMind scans and how OCR runs on-device.',
-      trailing: const _OnDevicePill(),
+      subtitle: 'Demo controls only; no files are read or changed.',
+      trailing: const _DemoPreviewPill(),
       onBack: () => Navigator.of(context).maybePop(),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -4101,7 +4089,7 @@ class _FolderSettingsScreenState extends State<FolderSettingsScreen> {
             children: [
               const Expanded(child: _SectionTitle('Indexed folders')),
               const _StatusPill(
-                label: '1,284 files',
+                label: 'Sample set',
                 color: DocuMindColors.green,
               ),
             ],

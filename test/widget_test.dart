@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -45,7 +45,7 @@ void main() {
       find.text('No network connection. Your local files remain available.'),
       findsOneWidget,
     );
-    expect(find.text('Hello, Maya!'), findsOneWidget);
+    expect(find.text('Search a document'), findsOneWidget);
   });
 
   testWidgets('search home shows the DocuMind sample content', (tester) async {
@@ -55,9 +55,12 @@ void main() {
     await tester.pumpWidget(const DocuMindApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Hello, Maya!'), findsOneWidget);
+    expect(find.text('Search a document'), findsOneWidget);
     expect(find.text('Matches'), findsOneWidget);
-    expect(find.text('AI answer'), findsOneWidget);
+    expect(find.text('Sample answer'), findsOneWidget);
+    expect(find.text('Sample index · 1,284 files'), findsOneWidget);
+    expect(find.text('Sample matches'), findsOneWidget);
+    expect(find.text('3 files'), findsOneWidget);
   });
 
   testWidgets('settings and document preview are reachable from home', (
@@ -99,9 +102,7 @@ void main() {
 
     expect(find.text('Your local workspace'), findsOneWidget);
     expect(
-      find.text(
-        'Sign-in isn’t part of this demo. Your documents stay on this device.',
-      ),
+      find.text('No account or file access is connected in this demo.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Folders & Index').last);
@@ -124,7 +125,7 @@ void main() {
     await tester.tap(storageCard);
     await tester.pumpAndSettle();
 
-    expect(find.text('Allow storage access'), findsOneWidget);
+    expect(find.text('Preview storage access'), findsOneWidget);
     final allowButton = find.byKey(const ValueKey('allowStorageButton'));
     await tester.scrollUntilVisible(
       allowButton,
@@ -134,7 +135,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(allowButton);
     await tester.pumpAndSettle();
-    expect(find.text('874 of 1,284 documents'), findsOneWidget);
+    expect(find.text('874 of 1,284 sample files'), findsOneWidget);
+    expect(find.text('Sample folders'), findsOneWidget);
+    expect(find.text('Sample totals'), findsOneWidget);
 
     final pauseButton = find.byKey(const ValueKey('pauseScanButton'));
     await tester.scrollUntilVisible(
@@ -168,11 +171,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('onboardingPrimaryAction')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Your documents stay yours.'), findsOneWidget);
+    expect(find.text('See the folder setup.'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('onboardingPrimaryAction')));
     await tester.pump(const Duration(milliseconds: 700));
-    expect(find.text('Hello, Maya!'), findsOneWidget);
+    expect(find.text('Search a document'), findsOneWidget);
 
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getBool('documind_onboarding_completed'), isTrue);
@@ -244,7 +247,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Hello, Maya!'), findsOneWidget);
+    expect(find.text('Search a document'), findsOneWidget);
   });
 
   testWidgets('folder settings has no overflow at 200 percent text scaling', (
@@ -332,7 +335,7 @@ void main() {
     await tester.tap(allowButton);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('874 of 1,284 documents'), findsOneWidget);
+    expect(find.text('874 of 1,284 sample files'), findsOneWidget);
   });
 
   testWidgets('settings can replay onboarding without losing its preference', (
@@ -379,7 +382,7 @@ void main() {
     expect(find.text('That page isn’t here.'), findsOneWidget);
     await tester.tap(find.text('Back to search'));
     await tester.pumpAndSettle();
-    expect(find.text('Hello, Maya!'), findsOneWidget);
+    expect(find.text('Search a document'), findsOneWidget);
   });
 
   testWidgets('unknown query shows a recoverable empty state', (tester) async {
