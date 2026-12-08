@@ -1,6 +1,7 @@
 """FastAPI application with DocFinder API endpoints."""
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 from uuid import uuid4
@@ -9,7 +10,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.config import Settings, get_settings
+from app.config import get_settings
 from schemas import (
     EmbedRequest,
     EmbedResponse,
@@ -27,11 +28,11 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # Global embedding model (loaded at startup)
-_embedding_model = None
-_groq_client = None
+_embedding_model: Any = None
+_groq_client: Any = None
 
 
-def _get_embedding_model():
+def _get_embedding_model() -> Any:
     """Lazy load the fastembed model."""
     global _embedding_model
     if _embedding_model is None:
@@ -46,7 +47,7 @@ def _get_embedding_model():
     return _embedding_model
 
 
-def _get_groq_client():
+def _get_groq_client() -> Any:
     """Lazy load the Groq client."""
     global _groq_client
     if _groq_client is None:
@@ -108,7 +109,9 @@ def create_app() -> FastAPI:
 
     # Request ID middleware
     @application.middleware("http")
-    async def add_request_id(request: Request, call_next):
+    async def add_request_id(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
         request_id = request.headers.get("X-Request-ID", str(uuid4())[:8])
         start_time = time.time()
         response = await call_next(request)

@@ -11,6 +11,8 @@ dependencies = [
     "fastapi==0.115.12",
     "pydantic-settings==2.9.1",
     "uvicorn[standard]==0.34.2",
+    "fastembed==0.3.4",
+    "langchain-groq==0.1.10",
 ]
 
 [project.optional-dependencies]
