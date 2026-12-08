@@ -18,20 +18,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const _pages = [
     _OnboardingPageData(
+      eyebrow: 'WELCOME TO DOCFINDER',
+      title: 'Your documents, found in seconds.',
+      description:
+          'DocFinder searches the files on your phone — by name and by the text inside them — all without leaving your device.',
+    ),
+    _OnboardingPageData(
       eyebrow: 'SEARCH NATURALLY',
       title: 'Find the right file, faster.',
-      description: 'Search the filenames and text in documents you select.',
+      description:
+          'Type in plain language like “my lease deposit” and let DocFinder locate the matching document.',
     ),
     _OnboardingPageData(
       eyebrow: 'ANSWERS WITH SOURCES',
       title: 'See exactly where it came from.',
-      description: 'Review the matching document and extracted text.',
+      description:
+          'Review the matching document and extracted text, with the source file cited for every result.',
     ),
     _OnboardingPageData(
       eyebrow: 'PRIVATE BY DESIGN',
       title: 'Your documents stay on your phone.',
       description:
-          'Choose a folder. Search and extracted text stay on this device.',
+          'Choose a folder. Search and extracted text stay on this device — nothing is uploaded.',
+    ),
+    _OnboardingPageData(
+      eyebrow: 'SUPPORTED FILE TYPES',
+      title: 'PDF, DOCX, TXT, MD, CSV, PPTX, XLSX.',
+      description:
+          'Index and search the most common document formats stored on your device.',
     ),
   ];
 
@@ -418,9 +432,11 @@ class _OnboardingIllustrationState extends State<_OnboardingIllustration>
             if (largeText)
               Icon(
                 switch (widget.index) {
-                  0 => Icons.manage_search_rounded,
-                  1 => Icons.article_outlined,
-                  _ => Icons.privacy_tip_outlined,
+                  0 => Icons.info_outlined,
+                  1 => Icons.manage_search_rounded,
+                  2 => Icons.article_outlined,
+                  3 => Icons.privacy_tip_outlined,
+                  _ => Icons.description_outlined,
                 },
                 size: 96,
                 color: Theme.of(context).colorScheme.primary,
@@ -431,9 +447,11 @@ class _OnboardingIllustrationState extends State<_OnboardingIllustration>
                 child: Transform.scale(
                   scale: .97 + visibility * .03,
                   child: switch (widget.index) {
-                    0 => _SearchIllustration(),
-                    1 => _CitationIllustration(),
-                    _ => _PrivacyIllustration(),
+                    0 => _WelcomeIllustration(),
+                    1 => _SearchIllustration(),
+                    2 => _CitationIllustration(),
+                    3 => _PrivacyIllustration(),
+                    _ => _FileTypesIllustration(),
                   },
                 ),
               ),
@@ -695,7 +713,7 @@ class _PrivacyIllustration extends StatelessWidget {
               ),
             ),
           ),
-          const Positioned(top: 19, right: 30, child: _MascotAvatar(size: 84)),
+          Positioned(top: 19, right: 30, child: _MascotAvatar(size: 84)),
           Positioned(
             left: 10,
             right: 18,
@@ -742,6 +760,184 @@ class _PrivacyIllustration extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _WelcomeIllustration extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 250,
+      height: 220,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: 170,
+            height: 170,
+            decoration: BoxDecoration(
+              color: DocuMindColors.tintStrong,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: DocuMindColors.primary.withValues(alpha: .1),
+              ),
+            ),
+          ),
+          const Positioned(
+            top: 22,
+            right: 32,
+            child: _MascotAvatar(size: 80),
+          ),
+          Positioned(
+            left: 12,
+            right: 18,
+            bottom: 22,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: DocuMindColors.outline),
+                boxShadow: [
+                  BoxShadow(
+                    color: DocuMindColors.primary.withValues(alpha: .08),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.device_unknown_rounded,
+                    color: DocuMindColors.primary,
+                    size: 17,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Searches locally on your phone',
+                      style: TextStyle(
+                        color: DocuMindColors.ink,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.done_rounded,
+                    color: DocuMindColors.green,
+                    size: 16,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FileTypesIllustration extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final files = [
+      {'icon': Icons.picture_as_pdf_rounded, 'name': 'PDF'},
+      {'icon': Icons.description_rounded, 'name': 'DOCX'},
+      {'icon': Icons.text_fields_rounded, 'name': 'TXT'},
+      {'icon': Icons.insert_drive_file_rounded, 'name': 'CSV'},
+      {'icon': Icons.insert_drive_file_rounded, 'name': 'PPTX'},
+      {'icon': Icons.insert_drive_file_rounded, 'name': 'XLSX'},
+    ];
+
+    return SizedBox(
+      width: 250,
+      height: 220,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 160,
+            height: 160,
+            decoration: BoxDecoration(
+              color: DocuMindColors.tintStrong,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: DocuMindColors.primary.withValues(alpha: .1),
+              ),
+            ),
+            child: const Icon(
+              Icons.description_outlined,
+              color: DocuMindColors.primary,
+              size: 48,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: files
+                .map(
+                  (f) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: DocuMindColors.outline),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          f['icon'] as IconData,
+                          size: 14,
+                          color: DocuMindColors.primary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          f['name'] as String,
+                          style: const TextStyle(
+                            color: DocuMindColors.ink,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MascotAvatar extends StatelessWidget {
+  const _MascotAvatar({this.size = 84});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: DocuMindColors.primary,
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(
+        Icons.chat_bubble_outline_rounded,
+        color: Colors.white,
       ),
     );
   }
