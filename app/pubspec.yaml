@@ -19,7 +19,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.13.2
+  sdk: ^3.14.0
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -31,13 +31,27 @@ dependencies:
   flutter:
     sdk: flutter
 
-  connectivity_plus: ^7.3.2
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^2.0.0
   shared_preferences: ^2.5.6
+  path: ^1.9.0
+  # sqlite3 + sqlite3_flutter_libs provides the on-device FTS5 index.
+  sqlite3: ^2.7.4
+  sqlite3_flutter_libs: ^0.5.26
+  path_provider: ^2.1.4
+  # Open files from the file manager on tap.
+  open_filex: ^4.5.0
+  # DOCX text extraction (zip + XML parsing).
+  archive: ^4.0.0
+  crypto: ^3.0.8
+  pdfrx: ^3.2.0
+  xml: ^6.5.0
 
   material_ui: 1.11.1
+  flutter_onnxruntime: 1.10.0
+  dart_bert_tokenizer: 1.3.0
+  http: 1.6.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -59,6 +73,11 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  assets:
+    - assets/models/bge/model_optimized.onnx
+    - assets/models/bge/tokenizer.json
+    - assets/models/bge/NOTICE.txt
+    - assets/models/bge/LICENSE
 
   # To add assets to your application, add an assets section, like this:
   # assets:
