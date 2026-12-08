@@ -1,0 +1,1 @@
+"""On-device FastAPI application."""

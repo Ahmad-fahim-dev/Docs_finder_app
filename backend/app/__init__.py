@@ -1,1 +1,1 @@
-"""DocFinder backend application package."""
+# DocFinder Backend Package
